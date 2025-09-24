@@ -1,0 +1,67 @@
+[tool.poetry]
+name = "fairq_data_traffic_api"
+version = "2025.9.0"
+description = "This Package retrieves traffic data of traffic detectors (TEU)"
+authors = ["Jan Abel <jan.abel@inwt-statistics.de>"]
+readme = "README.md"
+packages = [{ include = "fairq_data_traffic_api" }]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+requests = "^2.32.5"
+polars = "^1.33.0"
+python-dotenv = "^1.1.1"
+datetime = "^5.5"
+loguru = "^0.7.2"
+clickhouse-driver = "^0.2.9"
+pandas = "^2.3.2"
+pyarrow = "^21.0.0"
+pandas-stubs = "^2.3.2.250827"
+types-requests = "^2.32.4.20250809"
+types-openpyxl = "^3.1.5.20250822"
+types-python-dateutil = "^2.9.0.20250822"
+pytz = "^2025.2"
+
+[tool.poetry.group.dev.dependencies]
+bumpver = "*"
+ruff = "*"
+black = "*"
+mypy = "*"
+pytest = "^8.4.1"
+
+[tool.bumpver]
+current_version = "2025.9.0"
+version_pattern = "YYYY.MM.PATCH"
+commit_message = "bump version to {old_version} -> {new_version}"
+tag_message = "v{new_version}"
+commit = true
+tag = true
+push = false
+
+[tool.bumpver.file_patterns]
+"pyproject.toml" = [
+    '^version = "{version}"',
+    '^current_version = "{version}"',
+]
+"fairq_data_traffic_api/__init__.py" = [
+    '^__version__ = "{version}"',
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["ANN", "COM812", "D", "ISC001"]
+per-file-ignores = { "fairq_data_traffic_api/tests/*" = ["S101"] }
+
+[tool.mypy]
+ignore_missing_imports = false
+
+[[tool.mypy.overrides]]
+module = [
+    "clickhouse_driver",
+    "clickhouse_driver.*"
+]
+ignore_missing_imports = true
