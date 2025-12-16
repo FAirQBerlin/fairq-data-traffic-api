@@ -1,6 +1,7 @@
 import os
 from datetime import datetime, timedelta, timezone
 
+import pandas as pd
 import polars as pl
 import pytz
 import requests
@@ -181,3 +182,36 @@ def apply_berlin_time(df: pl.DataFrame) -> pl.DataFrame:
             pl.Series("stunde", stunde_berlin_list),
         ]
     )
+
+
+def build_thermicam_params(
+    *,
+    now_utc: pd.Timestamp | None = None,
+) -> dict[str, str | int]:
+    """
+    Build request parameters for the Thermicam API for the last 24 hours.
+
+    :param now_utc: Optional UTC timestamp to anchor the window. Defaults to current UTC hour.
+    :returns dict[str, str | int]: Parameters dict for the Thermicam API request.
+    """
+    if now_utc is None:
+        now_utc = pd.Timestamp.utcnow().floor("h")
+
+    yesterday_utc = now_utc - timedelta(hours=24)
+
+    params: dict[str, str | int] = {
+        "fromDay": yesterday_utc.date().isoformat(),
+        "toDay": now_utc.date().isoformat(),
+        "fromHour": yesterday_utc.hour,
+        "toHour": now_utc.hour,
+        "downloadFormat": "JSON",
+    }
+
+    logger.info(
+        f"""
+        Fetching Thermicam data for last 24h: {params["fromDay"]} {params["fromHour"]}:00
+        to {params["toDay"]} {params["toHour"]}:00
+        """
+    )
+
+    return params
