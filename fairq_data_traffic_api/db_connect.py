@@ -33,6 +33,7 @@ def db_connect() -> Client:
         password=os.getenv("DB_PASSWORD"),
         secure=True,
         verify=True,  # enable ssl verification
+        ca_certs="certificates/INWT-IPA-CA.pem",
         settings={"use_numpy": True},
     )
 
