@@ -84,7 +84,12 @@ def run_thermicam_api_etl(params=None, *, send_clickhouse: bool = True):
         msg = "Thermicams Traffic API returned an empty dataset."
         raise RuntimeError(msg)
 
-    thermicams = pl.from_dicts(data).with_columns(pl.lit("CAM").alias("data_source"))
+    thermicams = (
+        pl.from_dicts(data)
+        .with_columns(pl.lit("CAM").alias("data_source"))
+        .fill_null(-1)
+        .fill_nan(-1)
+    )
 
     if send_clickhouse:
         send_data_clickhouse(thermicams, "traffic_thermicam_observations")

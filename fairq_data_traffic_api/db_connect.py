@@ -1,11 +1,23 @@
-import os
+from __future__ import annotations
 
-import polars as pl
+import os
+import re
+from pathlib import Path
+from typing import TYPE_CHECKING
+
 from clickhouse_driver import Client
 from dotenv import load_dotenv
 from loguru import logger
 
+if TYPE_CHECKING:
+    import polars as pl
+
 load_dotenv()
+
+
+_COMMENT_BLOCK_RE = re.compile(r"/\*.*?\*/", flags=re.DOTALL)
+_COMMENT_LINE_RE = re.compile(r"--.*?$", flags=re.MULTILINE)
+_MAX_PREVIEW = 200
 
 
 def db_connect() -> Client:
@@ -108,3 +120,98 @@ def materialized_view_exists(table_name: str, schema_name: str):
         logger.info("Checking if materialized view exists ...")
         mv_exists = db.execute(f"exists {schema_name}.{table_name}_processed;")[0][0]
     return mv_exists == 1
+
+
+def strip_sql_comments(sql: str) -> str:
+    """Remove comments from SQL (-- and /* */)."""
+    sql = _COMMENT_BLOCK_RE.sub("", sql)
+    return _COMMENT_LINE_RE.sub("", sql)
+
+
+def split_sql_statements(sql: str) -> list[str]:
+    """
+    Split SQL into statements by semicolons.
+    """
+    statements: list[str] = []
+    buf: list[str] = []
+    in_single = False
+    in_double = False
+    escape = False
+    for char in sql:
+        if escape:
+            buf.append(char)
+            escape = False
+            continue
+        if char == "\\":
+            escape = True
+            buf.append(char)
+            continue
+        if char == "'" and not in_double:
+            in_single = not in_single
+            buf.append(char)
+            continue
+        if char == '"' and not in_single:
+            in_double = not in_double
+            buf.append(char)
+            continue
+        if char == ";" and not in_single and not in_double:
+            stmt = "".join(buf).strip()
+            if stmt:
+                statements.append(stmt)
+            buf.clear()
+            continue
+        buf.append(char)
+    tail = "".join(buf).strip()
+    if tail:
+        statements.append(tail)
+    return statements
+
+
+def run_sql_file(
+    client: Client,
+    sql_file: str | Path,
+    *,
+    encoding: str = "utf-8",
+    stop_on_error: bool = True,
+) -> None:
+    """
+    Load SQL file and execute its statements sequentially in ClickHouse.
+
+    :param client: Client, clickhouse_driver.Client instance
+    :param sql_file: String, path to .sql file
+    :param encoding: String, File encoding
+    :param stop_on_error: Bool, if True, raise on first failure; otherwise continue
+    """
+    path = Path(sql_file)
+    if not path.is_absolute() and not path.exists():
+        path = (Path(__file__).resolve().parent / path).resolve()
+
+    if not path.exists():
+        raise FileNotFoundError
+
+    sql = path.read_text(encoding=encoding)
+    sql = strip_sql_comments(sql)
+    statements = split_sql_statements(sql)
+
+    if not statements:
+        logger.info(f"No SQL statements found in {path}")
+        return
+
+    logger.info(f"Executing {len(statements)} statement(s) from {path}")
+
+    try:
+        for idx, stmt in enumerate(statements, start=1):
+            client.execute(stmt)
+            logger.info(f"Executed statement {idx}/{len(statements)}")
+    except Exception as exc:
+        preview = stmt.replace("\n", " ")
+        if len(preview) > _MAX_PREVIEW:
+            preview = f"{preview[:_MAX_PREVIEW]}…"
+
+        message = f"Error executing statement {idx}/{len(statements)} from {path.name}: {preview}"
+
+        if stop_on_error:
+            raise RuntimeError(message) from exc
+
+        logger.error("%s", message)
+        logger.exception("Statement failed with %s", type(exc).__name__)
