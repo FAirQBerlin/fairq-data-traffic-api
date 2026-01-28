@@ -1,21 +1,10 @@
-import os
-
 import polars as pl
 import requests as rq
 from dotenv import load_dotenv
 from loguru import logger
 
-from fairq_data_traffic_api.api_utils import build_thermicam_params
+from fairq_data_traffic_api.api_utils import build_thermicam_params, get_env_var
 from fairq_data_traffic_api.db_connect import send_data_clickhouse
-
-
-def get_env_var(var_name: str, default_value=None) -> str:
-    value = os.getenv(var_name, default_value)
-    if value is None:
-        logger.error(f"Environment variable {var_name} is not set and has no default value.")
-        msg = f"Environment variable {var_name} is not set and has no default value."
-        raise ValueError(msg)
-    return value
 
 
 def run_thermicam_api_etl(params=None, *, send_clickhouse: bool = True):
@@ -92,7 +81,9 @@ def run_thermicam_api_etl(params=None, *, send_clickhouse: bool = True):
     )
 
     if send_clickhouse:
-        send_data_clickhouse(thermicams, "traffic_thermicam_observations")
+        send_data_clickhouse(
+            df=thermicams, table_name="traffic_thermicam_observations", schema_name="fairq_raw"
+        )
         logger.info("Thermicams Traffic API processing completed successfully.")
         return None
 

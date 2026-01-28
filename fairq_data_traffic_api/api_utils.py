@@ -215,3 +215,12 @@ def build_thermicam_params(
     )
 
     return params
+
+
+def get_env_var(var_name: str, default_value=None) -> str:
+    value = os.getenv(var_name, default_value)
+    if value is None:
+        logger.error(f"Environment variable {var_name} is not set and has no default value.")
+        msg = f"Environment variable {var_name} is not set and has no default value."
+        raise ValueError(msg)
+    return value

@@ -56,6 +56,8 @@ def run_traffic_api_etl():
     df_transformed = apply_berlin_time(df_transformed)
 
     # Send Data to Clickhouse
-    send_data_clickhouse(df_transformed, "traffic_det_observations")
+    send_data_clickhouse(
+        df=df_transformed, table_name="traffic_det_observations", schema_name="fairq_raw"
+    )
 
     logger.info("Traffic API processing completed successfully.")

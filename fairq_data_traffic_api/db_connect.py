@@ -20,7 +20,7 @@ _COMMENT_LINE_RE = re.compile(r"--.*?$", flags=re.MULTILINE)
 _MAX_PREVIEW = 200
 
 
-def db_connect() -> Client:
+def db_connect(database: str | None = None) -> Client:
     """
     Return Client object for db connection to clickhouse.
     :return: Client object for db connection to clickhouse
@@ -28,7 +28,7 @@ def db_connect() -> Client:
     return Client(
         host=os.getenv("DB_HOST"),
         port=os.getenv("DB_PORT"),
-        database=os.getenv("DB_NAME"),
+        database=database or os.getenv("DB_NAME_FEATURES"),
         user=os.getenv("DB_USERNAME"),
         password=os.getenv("DB_PASSWORD"),
         secure=True,
@@ -42,7 +42,7 @@ def send_data_clickhouse(
     df: pl.DataFrame,
     table_name: str,
     mode: str = "replace",
-    schema_name: str = "fairq_raw",
+    schema_name: str | None = None,
 ) -> None:
     """
     Send data of a given df to clickhouse.
@@ -54,6 +54,11 @@ def send_data_clickhouse(
     :param schema_name: name of db schema
     :param table_name: name of db table
     """
+    schema_name = schema_name or os.getenv("DB_NAME_FEATURES")
+
+    if schema_name is None:
+        raise ValueError
+
     allowed_modes = ["insert", "replace", "truncate"]
     if mode not in allowed_modes:
         error_message = "Allowed modes are: " + ", ".join(allowed_modes)
@@ -68,7 +73,7 @@ def send_data_clickhouse(
             db.execute(f"truncate table {schema_name}.{table_name};")
 
     if df.height > 0:
-        with db_connect() as db:
+        with db_connect(database=schema_name) as db:
             logger.info("Sending data to database...")
             db.insert_dataframe(f"INSERT INTO {schema_name}.{table_name} VALUES", df.to_pandas())
 
