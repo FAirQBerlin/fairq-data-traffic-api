@@ -1,13 +1,13 @@
 [tool.poetry]
 name = "fairq_data_traffic_api"
-version = "2026.1.2"
+version = "2026.1.3"
 description = "This Package retrieves traffic data of traffic detectors (TEU) and Wärmebildkameras"
 authors = ["Jan Abel <jan.abel@inwt-statistics.de>", "Sarah Wagner <sarah.wagner@inwt-statistics.de>"]
 readme = "README.md"
 packages = [{ include = "fairq_data_traffic_api" }]
 
 [tool.poetry.dependencies]
-python = "^3.10"
+python = ">=3.11,<4.0"
 requests = "^2.32.5"
 polars = "^1.36.1"
 python-dotenv = "^1.2.1"
@@ -22,6 +22,7 @@ types-openpyxl = "^3.1.5.20250919"
 types-python-dateutil = "^2.9.0.20251115"
 pytz = "^2025.2"
 openpyxl = "^3.1.5"
+pyproj = "^3.7.2"
 
 [tool.poetry.group.dev.dependencies]
 bumpver = "*"
@@ -31,7 +32,7 @@ mypy = "*"
 pytest = "^9.0.2"
 
 [tool.bumpver]
-current_version = "2026.1.2"
+current_version = "2026.1.3"
 version_pattern = "YYYY.MM.PATCH"
 commit_message = "bump version to {old_version} -> {new_version}"
 tag_message = "v{new_version}"

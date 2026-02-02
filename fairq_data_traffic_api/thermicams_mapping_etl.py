@@ -131,8 +131,9 @@ def load_wbk_mapping(*, send_clickhouse: bool = True):
     meta = _fetch_thermicam_metadata_df(session, api_base_url, headers)
 
     joined = (
-        mapping.join(meta, left_on="WBK", right_on="sensorId", how="left")
-        .select(["TEU", "WBK", "longitude", "latitude"])
+        mapping.join(meta, left_on="WBK", right_on="sensorId", how="full")
+        .select(["TEU", "sensorId", "longitude", "latitude"])
+        .rename({"sensorId": "WBK"})
         .filter(~(pl.col("TEU").is_null() & pl.col("WBK").is_null()))
     )  # drop rows where both TEU and WBK are null
 

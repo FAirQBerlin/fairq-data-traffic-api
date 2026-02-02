@@ -1,7 +1,7 @@
 # Dockerfile Sources
 # https://stackoverflow.com/questions/53835198/integrating-python-poetry-with-docker
 # https://medium.com/@albertazzir/blazing-fast-python-docker-builds-with-poetry-a78a66f5aed0
-FROM python:3.10-slim
+FROM python:3.11-slim
 
 ARG DEV_DEPS=false
 

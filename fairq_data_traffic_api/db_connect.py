@@ -3,14 +3,11 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
 
+import polars as pl
 from clickhouse_driver import Client
 from dotenv import load_dotenv
 from loguru import logger
-
-if TYPE_CHECKING:
-    import polars as pl
 
 load_dotenv()
 
@@ -18,6 +15,7 @@ load_dotenv()
 _COMMENT_BLOCK_RE = re.compile(r"/\*.*?\*/", flags=re.DOTALL)
 _COMMENT_LINE_RE = re.compile(r"--.*?$", flags=re.MULTILINE)
 _MAX_PREVIEW = 200
+error_file_not_found = "SQL file not found:"
 
 
 def db_connect(database: str | None = None) -> Client:
@@ -173,11 +171,33 @@ def split_sql_statements(sql: str) -> list[str]:
     return statements
 
 
+def _resolve_sql_path(sql_file: str | Path) -> Path:
+    path = Path(sql_file)
+    if not path.is_absolute() and not path.exists():
+        path = (Path(__file__).resolve().parent / path).resolve()
+    if not path.exists():
+        raise FileNotFoundError(error_file_not_found, path)
+    return path
+
+
+def load_sql_statements(
+    sql_file: str | Path,
+    *,
+    encoding: str = "utf-8",
+) -> list[str]:
+    """
+    Load a SQL file, strip comments, and split into executable statements.
+    """
+    path = _resolve_sql_path(sql_file)
+    sql = path.read_text(encoding=encoding)
+    sql = strip_sql_comments(sql)
+    return split_sql_statements(sql)
+
+
 def run_sql_file(
     client: Client,
     sql_file: str | Path,
     *,
-    encoding: str = "utf-8",
     stop_on_error: bool = True,
 ) -> None:
     """
@@ -188,22 +208,12 @@ def run_sql_file(
     :param encoding: String, File encoding
     :param stop_on_error: Bool, if True, raise on first failure; otherwise continue
     """
-    path = Path(sql_file)
-    if not path.is_absolute() and not path.exists():
-        path = (Path(__file__).resolve().parent / path).resolve()
-
-    if not path.exists():
-        raise FileNotFoundError
-
-    sql = path.read_text(encoding=encoding)
-    sql = strip_sql_comments(sql)
-    statements = split_sql_statements(sql)
-
+    statements = load_sql_statements(sql_file)
     if not statements:
-        logger.info(f"No SQL statements found in {path}")
+        logger.info(f"No SQL statements found in {sql_file}")
         return
 
-    logger.info(f"Executing {len(statements)} statement(s) from {path}")
+    logger.info(f"Executing {len(statements)} statement(s)")
 
     try:
         for idx, stmt in enumerate(statements, start=1):
@@ -214,10 +224,65 @@ def run_sql_file(
         if len(preview) > _MAX_PREVIEW:
             preview = f"{preview[:_MAX_PREVIEW]}…"
 
-        message = f"Error executing statement {idx}/{len(statements)} from {path.name}: {preview}"
+        message = f"Error executing statement {idx}/{len(statements)}: {preview}"
 
         if stop_on_error:
             raise RuntimeError(message) from exc
 
         logger.error("%s", message)
         logger.exception("Statement failed with %s", type(exc).__name__)
+
+
+def fetch_sql_file_results(
+    client: Client,
+    sql_file: str | Path,
+    *,
+    stop_on_error: bool = True,
+    return_last_only: bool = False,
+) -> list[pl.DataFrame] | pl.DataFrame | None:
+    """
+    Execute SQL statements from a file and return result sets as Polars DataFrames.
+
+    :param client: Client, clickhouse_driver.Client instance
+    :param sql_file: String, path to .sql file
+    :param stop_on_error: Bool, if True, raise on first failure; otherwise continue
+    :param return_last_only: Bool, if True, return only the last DataFrame; otherwise return all
+    :return: List of Polars DataFrames, single DataFrame, or None if no results
+    """
+    statements = load_sql_statements(sql_file)
+
+    if not statements:
+        logger.info(f"No SQL statements found in {sql_file}")
+        return None
+
+    logger.info(f"Executing {len(statements)} statement(s)")
+
+    results: list[pl.DataFrame] = []
+
+    try:
+        for idx, stmt in enumerate(statements, start=1):
+            rows, cols_with_types = client.execute(stmt, with_column_types=True)
+            cols = [c for c, _t in cols_with_types]
+
+            if cols and rows is not None:
+                df = pl.DataFrame(rows, schema=cols, orient="row")
+                results.append(df)
+
+            logger.info(f"Executed statement {idx}/{len(statements)}")
+
+    except Exception as exc:
+        preview = stmt.replace("\n", " ")
+        if len(preview) > _MAX_PREVIEW:
+            preview = f"{preview[:_MAX_PREVIEW]}…"
+
+        message = f"Error executing statement {idx}/{len(statements)}: {preview}"
+
+        if stop_on_error:
+            raise RuntimeError(message) from exc
+
+        logger.error("%s", message)
+
+    if not results:
+        return None
+
+    return results[-1] if return_last_only else results
