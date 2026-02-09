@@ -74,10 +74,7 @@ def run_thermicam_api_etl(params=None, *, send_clickhouse: bool = True):
         raise RuntimeError(msg)
 
     thermicams = (
-        pl.from_dicts(data)
-        .with_columns(pl.lit("CAM").alias("data_source"))
-        .fill_null(-1)
-        .fill_nan(-1)
+        pl.from_dicts(data).with_columns(pl.lit(2).alias("data_source")).fill_null(-1).fill_nan(-1)
     )
 
     if send_clickhouse:

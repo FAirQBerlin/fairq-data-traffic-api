@@ -75,7 +75,7 @@ def send_data_clickhouse(
             logger.info("Sending data to database...")
             db.insert_dataframe(
                 f"INSERT INTO {schema_name}.{table_name} VALUES",
-                df.to_pandas(use_pyarrow_extension_array=False),
+                df.to_pandas(),
             )
 
             if mode == "replace":
