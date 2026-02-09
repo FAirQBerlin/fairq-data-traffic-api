@@ -3,17 +3,11 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-import numpy as np
 import polars as pl
 from clickhouse_driver import Client
 from dotenv import load_dotenv
 from loguru import logger
-
-if TYPE_CHECKING:
-    import pandas as pd
-
 
 load_dotenv()
 
@@ -79,8 +73,7 @@ def send_data_clickhouse(
     if df.height > 0:
         with db_connect(database=schema_name) as db:
             logger.info("Sending data to database...")
-            pd_df = _to_writable_pandas(df)
-            db.insert_dataframe(f"INSERT INTO {schema_name}.{table_name} VALUES", pd_df)
+            db.insert_dataframe(f"INSERT INTO {schema_name}.{table_name} VALUES", df.to_pandas())
 
             if mode == "replace":
                 logger.info("Optimizing table to remove duplicates...")
@@ -293,15 +286,3 @@ def fetch_sql_file_results(
         return None
 
     return results[-1] if return_last_only else results
-
-
-def _to_writable_pandas(df: pl.DataFrame) -> pd.DataFrame:
-    pd_df = df.to_pandas(use_pyarrow_extension_array=False)
-
-    for c in pd_df.columns:
-        s = pd_df[c]
-        if str(s.dtype).startswith("string"):
-            s = s.astype("object")
-        pd_df[c] = np.array(s.to_numpy(copy=True), copy=True)
-
-    return pd_df
