@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import numpy as np
 import polars as pl
 from clickhouse_driver import Client
 from dotenv import load_dotenv
@@ -42,7 +43,7 @@ def db_connect(database: str | None = None) -> Client:
 
 
 def send_data_clickhouse(
-    df: pl.DataFrame | pd.DataFrame,
+    df: pl.DataFrame,
     table_name: str,
     mode: str = "replace",
     schema_name: str | None = None,
@@ -75,26 +76,20 @@ def send_data_clickhouse(
             logger.info("Truncating table...")
             db.execute(f"truncate table {schema_name}.{table_name};")
 
-    is_empty = (df.height == 0) if isinstance(df, pl.DataFrame) else df.empty
-    if is_empty:
-        return
+    if df.height > 0:
+        with db_connect(database=schema_name) as db:
+            logger.info("Sending data to database...")
+            pd_df = _to_writable_pandas(df)
+            db.insert_dataframe(f"INSERT INTO {schema_name}.{table_name} VALUES", pd_df)
 
-    with db_connect(database=schema_name) as db:
-        logger.info("Sending data to database...")
-        pd_df = df.to_pandas() if isinstance(df, pl.DataFrame) else df
-        db.insert_dataframe(
-            f"INSERT INTO {schema_name}.{table_name} VALUES",
-            pd_df,
-        )
+            if mode == "replace":
+                logger.info("Optimizing table to remove duplicates...")
+                db.execute(f"Optimize table {schema_name}.{table_name} final;")
+            if materialized_view_exists(table_name, schema_name):
+                logger.info("Optimize table processed by materialized view...")
+                db.execute(f"Optimize table {schema_name}.{table_name}_processed final;")
 
-        if mode == "replace":
-            logger.info("Optimizing table to remove duplicates...")
-            db.execute(f"Optimize table {schema_name}.{table_name} final;")
-        if materialized_view_exists(table_name, schema_name):
-            logger.info("Optimize table processed by materialized view...")
-            db.execute(f"Optimize table {schema_name}.{table_name}_processed final;")
-
-        logger.info("Done <3")
+            logger.info("Done <3")
 
 
 class TableEngineError(Exception):
@@ -298,3 +293,15 @@ def fetch_sql_file_results(
         return None
 
     return results[-1] if return_last_only else results
+
+
+def _to_writable_pandas(df: pl.DataFrame) -> pd.DataFrame:
+    pd_df = df.to_pandas(use_pyarrow_extension_array=False)
+
+    for c in pd_df.columns:
+        s = pd_df[c]
+        if str(s.dtype).startswith("string"):
+            s = s.astype("object")
+        pd_df[c] = np.array(s.to_numpy(copy=True), copy=True)
+
+    return pd_df
