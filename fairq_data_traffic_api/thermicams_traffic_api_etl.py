@@ -73,7 +73,7 @@ def run_thermicam_api_etl(params=None, *, send_clickhouse: bool = True):
         msg = "Thermicams Traffic API returned an empty dataset."
         raise RuntimeError(msg)
 
-    thermicams = pd.DataFrame.from_records(data).assign(data_source="CAM").fillna(-1)
+    thermicams = pd.DataFrame.from_records(data).assign(data_source=2).fillna(-1)
 
     if send_clickhouse:
         send_data_clickhouse(
