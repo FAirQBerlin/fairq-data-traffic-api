@@ -73,9 +73,11 @@ def send_data_clickhouse(
     if df.height > 0:
         with db_connect(database=schema_name) as db:
             logger.info("Sending data to database...")
+            pd_df = df.to_pandas(use_pyarrow_extension_array=False)
+            pd_df = pd_df.copy(deep=True)
             db.insert_dataframe(
                 f"INSERT INTO {schema_name}.{table_name} VALUES",
-                df.to_pandas(),
+                pd_df,
             )
 
             if mode == "replace":
