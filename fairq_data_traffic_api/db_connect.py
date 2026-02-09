@@ -3,11 +3,16 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import polars as pl
 from clickhouse_driver import Client
 from dotenv import load_dotenv
 from loguru import logger
+
+if TYPE_CHECKING:
+    import pandas as pd
+
 
 load_dotenv()
 
@@ -37,7 +42,7 @@ def db_connect(database: str | None = None) -> Client:
 
 
 def send_data_clickhouse(
-    df: pl.DataFrame,
+    df: pl.DataFrame | pd.DataFrame,
     table_name: str,
     mode: str = "replace",
     schema_name: str | None = None,
@@ -70,24 +75,26 @@ def send_data_clickhouse(
             logger.info("Truncating table...")
             db.execute(f"truncate table {schema_name}.{table_name};")
 
-    if df.height > 0:
-        with db_connect(database=schema_name) as db:
-            logger.info("Sending data to database...")
-            pd_df = df.to_pandas(use_pyarrow_extension_array=False)
-            pd_df = pd_df.copy(deep=True)
-            db.insert_dataframe(
-                f"INSERT INTO {schema_name}.{table_name} VALUES",
-                pd_df,
-            )
+    is_empty = (df.height == 0) if isinstance(df, pl.DataFrame) else df.empty
+    if is_empty:
+        return
 
-            if mode == "replace":
-                logger.info("Optimizing table to remove duplicates...")
-                db.execute(f"Optimize table {schema_name}.{table_name} final;")
-            if materialized_view_exists(table_name, schema_name):
-                logger.info("Optimize table processed by materialized view...")
-                db.execute(f"Optimize table {schema_name}.{table_name}_processed final;")
+    with db_connect(database=schema_name) as db:
+        logger.info("Sending data to database...")
+        pd_df = df.to_pandas() if isinstance(df, pl.DataFrame) else df
+        db.insert_dataframe(
+            f"INSERT INTO {schema_name}.{table_name} VALUES",
+            pd_df,
+        )
 
-            logger.info("Done <3")
+        if mode == "replace":
+            logger.info("Optimizing table to remove duplicates...")
+            db.execute(f"Optimize table {schema_name}.{table_name} final;")
+        if materialized_view_exists(table_name, schema_name):
+            logger.info("Optimize table processed by materialized view...")
+            db.execute(f"Optimize table {schema_name}.{table_name}_processed final;")
+
+        logger.info("Done <3")
 
 
 class TableEngineError(Exception):

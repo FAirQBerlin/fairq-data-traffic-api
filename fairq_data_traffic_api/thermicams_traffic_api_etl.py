@@ -1,4 +1,4 @@
-import polars as pl
+import pandas as pd
 import requests as rq
 from dotenv import load_dotenv
 from loguru import logger
@@ -11,7 +11,7 @@ def run_thermicam_api_etl(params=None, *, send_clickhouse: bool = True):
     """
     ETL pipeline for Thermicams Traffic API:
     - extract last 24h of thermicam data
-    - transform to Polars DataFrame
+    - transform to Pandas DataFrame
     - load into clickhouse
     """
 
@@ -73,9 +73,7 @@ def run_thermicam_api_etl(params=None, *, send_clickhouse: bool = True):
         msg = "Thermicams Traffic API returned an empty dataset."
         raise RuntimeError(msg)
 
-    thermicams = (
-        pl.from_dicts(data).with_columns(pl.lit(2).alias("data_source")).fill_null(-1).fill_nan(-1)
-    )
+    thermicams = pd.DataFrame.from_records(data).assign(data_source="CAM").fillna(-1)
 
     if send_clickhouse:
         send_data_clickhouse(
