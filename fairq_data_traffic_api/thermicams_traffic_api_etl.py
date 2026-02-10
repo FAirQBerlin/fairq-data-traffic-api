@@ -1,4 +1,5 @@
 import polars as pl
+import polars.selectors as cs
 import requests as rq
 from dotenv import load_dotenv
 from loguru import logger
@@ -76,8 +77,12 @@ def run_thermicam_api_etl(params=None, *, send_clickhouse: bool = True):
     thermicams = (
         pl.from_dicts(data)
         .with_columns(pl.lit("CAM").alias("data_source"))
-        .fill_null(-1)
-        .fill_nan(-1)
+        .with_columns(
+            [
+                cs.numeric().fill_null(-1).fill_nan(-1),
+                cs.string().fill_null(""),
+            ]
+        )
     )
 
     if send_clickhouse:
