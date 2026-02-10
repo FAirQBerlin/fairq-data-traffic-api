@@ -1,5 +1,6 @@
 import pandas as pd
 import polars as pl
+import polars.selectors as cs
 import requests as rq
 from dotenv import load_dotenv
 from loguru import logger
@@ -136,6 +137,12 @@ def load_wbk_mapping(*, send_clickhouse: bool = True):
         .rename({"sensorId": "WBK"})
         .filter(~(pl.col("TEU").is_null() & pl.col("WBK").is_null()))
     )  # drop rows where both TEU and WBK are null
+
+    joined = joined.with_columns(
+        [
+            cs.string().fill_null(""),
+        ]
+    )
 
     if send_clickhouse:
         send_data_clickhouse(
