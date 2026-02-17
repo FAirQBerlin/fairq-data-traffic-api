@@ -1,5 +1,5 @@
 -- insert traffic detector observations
-INSERT INTO fairq_features.traffic_det_observations
+INSERT INTO traffic_det_observations
 SELECT
     mq_name,
     toTimeZone(toUTCTimestamp(tag + toIntervalHour(stunde), 'Europe/Berlin'), 'Europe/Berlin') + toIntervalHour(1) AS date_time,
@@ -13,13 +13,13 @@ SELECT
     v_lkw_mq_hr
 FROM fairq_raw.traffic_det_observations AS tdo
 INNER JOIN fairq_raw.traffic_det_cross_sections_processed AS tdcsp ON tdo.mq_name = tdcsp.mq_short_name
-INNER JOIN fairq_features.mapping_reprojection AS mr ON (tdcsp.lat_int = mr.lat_int) AND (tdcsp.lon_int = mr.lon_int)
+INNER JOIN mapping_reprojection AS mr ON (tdcsp.lat_int = mr.lat_int) AND (tdcsp.lon_int = mr.lon_int)
 WHERE multiIf((tdo.data_source = 0) AND (tdo.corr_hist IS NULL),
  true,
  tdo.corr_hist > 0.4);
 
 -- insert traffic thermicam observations
-INSERT INTO fairq_features.traffic_thermicam_observations (mq_name, date_time, x, y, q_kfz_mq_hr, v_kfz_mq_hr, q_pkw_mq_hr, v_pkw_mq_hr, q_lkw_mq_hr, v_lkw_mq_hr)
+INSERT INTO traffic_thermicam_observations (mq_name, date_time, x, y, q_kfz_mq_hr, v_kfz_mq_hr, q_pkw_mq_hr, v_pkw_mq_hr, q_lkw_mq_hr, v_lkw_mq_hr)
 SELECT
     coalesce(nullIf(max(tmtc.TEU), ''), cameraId) AS mq_name,
     toStartOfHour(toTimeZone(utc, 'Europe/Berlin')) AS date_time,
@@ -92,7 +92,7 @@ FROM
             ) AS v_kfz_raw
     FROM fairq_raw.traffic_thermicam_observations
 ) tto 
-LEFT JOIN fairq_features.traffic_mapping_teu_cam tmtc ON tto.cameraId = tmtc.WBK
+LEFT JOIN traffic_mapping_teu_cam tmtc ON tto.cameraId = tmtc.WBK
 GROUP BY
     cameraId,
     date_time, 
