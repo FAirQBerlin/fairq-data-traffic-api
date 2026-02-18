@@ -16,7 +16,8 @@ INNER JOIN fairq_raw.traffic_det_cross_sections_processed AS tdcsp ON tdo.mq_nam
 INNER JOIN mapping_reprojection AS mr ON (tdcsp.lat_int = mr.lat_int) AND (tdcsp.lon_int = mr.lon_int)
 WHERE multiIf((tdo.data_source = 0) AND (tdo.corr_hist IS NULL),
  true,
- tdo.corr_hist > 0.4);
+ tdo.corr_hist > 0.4)
+AND date_time > now() - interval 7 days;
 
 -- insert traffic thermicam observations
 INSERT INTO traffic_thermicam_observations (mq_name, date_time, x, y, q_kfz_mq_hr, v_kfz_mq_hr, q_pkw_mq_hr, v_pkw_mq_hr, q_lkw_mq_hr, v_lkw_mq_hr)
@@ -91,6 +92,7 @@ FROM
                 0
             ) AS v_kfz_raw
     FROM fairq_raw.traffic_thermicam_observations
+    where utc > now() - interval 7 days
 ) tto 
 LEFT JOIN traffic_mapping_teu_cam tmtc ON tto.cameraId = tmtc.WBK
 GROUP BY
