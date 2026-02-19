@@ -106,3 +106,71 @@ GROUP BY
     date_time, 
     x,
     y;
+
+-- dynamic update of missing entries in coord_mapping_stadt_det
+insert into coord_mapping_stadt_det  (mq_name, det_x, det_y, stadt_x, stadt_y)
+with coords_det as (
+select distinct
+    WBK as mq_name,
+	x,
+	y
+from
+	traffic_mapping_teu_cam
+where mq_name not in (select mq_name from coord_mapping_stadt_det) -- missing entries
+and  x is not Null
+),
+dists as (
+ select
+   mq_name,
+   coords_det.x as det_x,
+   coords_det.y as det_y,
+   coords_stadt.x,
+   coords_stadt.y,
+   L2Distance((coords_det.x, coords_det.y), (coords_stadt.x, coords_stadt.y)) AS dist
+from
+ coords_det
+CROSS JOIN
+ coord_stadt_berlin coords_stadt
+ )
+select
+ mq_name,
+ det_x,
+ det_y,
+ argMin((coords_stadt.x, coords_stadt.y), dist).1 as stadt_x,
+ argMin((coords_stadt.x, coords_stadt.y), dist).2 as stadt_y
+from
+ dists
+group by mq_name,det_x, det_y;
+
+
+-- insert detectors into traffic_all_observations
+insert into traffic_all_observations (mq_name, date_time, x, y, q_kfz_mq_hr, v_kfz_mq_hr)
+select 
+	mq_name,
+	date_time,
+	x,
+	y,
+	q_kfz_mq_hr,
+	floor(v_kfz_mq_hr) v_kfz_mq_hr
+from 
+	traffic_det_observations
+where date_time > now() - interval 7 days
+and q_kfz_mq_hr >= 0
+and v_kfz_mq_hr < 120;
+
+-- insert thermicams into traffic_all_observations
+insert into traffic_all_observations (mq_name, date_time, x, y, q_kfz_mq_hr, v_kfz_mq_hr)
+select 
+	mq_name,
+	date_time,
+	x,
+	y,
+	q_kfz_mq_hr,
+	floor(v_kfz_mq_hr) v_kfz_mq_hr
+from 
+	traffic_thermicam_observations
+where date_time > now() - interval 7 days
+and (x,y) is not Null
+and q_kfz_mq_hr >= 0
+and v_kfz_mq_hr < 120
+and q_kfz_mq_hr is not null;
