@@ -93,6 +93,12 @@ FROM
             ) AS v_kfz_raw
     FROM fairq_raw.traffic_thermicam_observations
     where utc > now() - interval 7 days
+    and (toStartOfHour(utc), cameraId) in (
+        select distinct toStartOfHour(utc) as date_time, cameraId
+        from fairq_raw.traffic_thermicam_observations
+        group by date_time, cameraId, zoneName
+        having count(*) >= 11 -- at least 11 out of 12 values to avoid inserting too many incomplete observations
+    )
 ) tto 
 LEFT JOIN traffic_mapping_teu_cam tmtc ON tto.cameraId = tmtc.WBK
 GROUP BY
