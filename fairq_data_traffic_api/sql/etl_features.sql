@@ -170,7 +170,8 @@ select
 from 
 	traffic_thermicam_observations
 where date_time > now() - interval 7 days
-and (x,y) is not Null
+and x is not Null
+and y is not Null
 and q_kfz_mq_hr >= 0
 and v_kfz_mq_hr < 120
 and q_kfz_mq_hr is not null;
