@@ -11,7 +11,7 @@ from fairq_data_traffic_api.db_connect import send_data_clickhouse
 def run_thermicam_api_etl(params=None, *, send_clickhouse: bool = True):
     """
     ETL pipeline for Thermicams Traffic API:
-    - extract last 24h of thermicam data
+    - extract thermicam data of todays + yesterdays hours
     - transform to Pandas DataFrame
     - load into clickhouse
     """
@@ -55,7 +55,7 @@ def run_thermicam_api_etl(params=None, *, send_clickhouse: bool = True):
     access_token = auth_dict["access_token"]
     token_type = auth_dict["token_type"]
 
-    # fetch last 24 hours of data
+    # fetch data: hours today + yesterday
     response = session.get(
         url=f"{api_base_url}/thermicam",
         params=params,

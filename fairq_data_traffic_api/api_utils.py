@@ -189,27 +189,27 @@ def build_thermicam_params(
     now_utc: pd.Timestamp | None = None,
 ) -> dict[str, str | int]:
     """
-    Build request parameters for the Thermicam API for the last 24 hours.
+    Build request parameters for the Thermicam API for a maximum of 48 hours.
 
     :param now_utc: Optional UTC timestamp to anchor the window. Defaults to current UTC hour.
     :returns dict[str, str | int]: Parameters dict for the Thermicam API request.
     """
     if now_utc is None:
-        now_utc = pd.Timestamp.utcnow().floor("h")
+        now_utc = pd.Timestamp.now(tz="UTC").floor("h")
 
     yesterday_utc = now_utc - timedelta(hours=24)
 
     params: dict[str, str | int] = {
         "fromDay": yesterday_utc.date().isoformat(),
         "toDay": now_utc.date().isoformat(),
-        "fromHour": yesterday_utc.hour,
-        "toHour": now_utc.hour,
+        "fromHour": 0,
+        "toHour": 23,
         "downloadFormat": "JSON",
     }
 
     logger.info(
         f"""
-        Fetching Thermicam data for last 24h: {params["fromDay"]} {params["fromHour"]}:00
+        Fetching Thermicam data for last 48h: {params["fromDay"]} {params["fromHour"]}:00
         to {params["toDay"]} {params["toHour"]}:00
         """
     )
