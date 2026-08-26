@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "fairq_data_traffic_api"
-version = "2026.6.0"
+version = "2026.8.0"
 description = "This Package retrieves traffic data of traffic detectors (TEU) and Wärmebildkameras"
 authors = ["Jan Abel <jan.abel@inwt-statistics.de>", "Sarah Wagner <sarah.wagner@inwt-statistics.de>"]
 readme = "README.md"
@@ -15,7 +15,7 @@ datetime = "^6.0"
 loguru = "^0.7.2"
 clickhouse-driver = "^0.2.10"
 pandas = "^3.0.2"
-pyarrow = ">=23.0.1,<25.0.0"
+pyarrow = ">=23.0.1,<26.0.0"
 pandas-stubs = "^3.0.0.260204"
 types-requests = "^2.33.0.20260327"
 types-openpyxl = "^3.1.5.20260322"
@@ -32,7 +32,7 @@ mypy = "*"
 pytest = "^9.0.2"
 
 [tool.bumpver]
-current_version = "2026.6.0"
+current_version = "2026.8.0"
 version_pattern = "YYYY.MM.PATCH"
 commit_message = "bump version to {old_version} -> {new_version}"
 tag_message = "v{new_version}"
@@ -55,7 +55,10 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["ALL"]
-ignore = ["ANN", "COM812", "D", "ISC001"]
+ignore = [
+    "ANN", "COM812", "D", "ISC001",
+    "CPY001", # Copyright-Header-Prüfung deaktivieren
+]
 per-file-ignores = { "fairq_data_traffic_api/tests/*" = ["S101"] }
 
 [tool.mypy]
